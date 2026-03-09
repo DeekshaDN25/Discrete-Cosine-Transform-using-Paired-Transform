@@ -1,0 +1,137 @@
+clc;
+clear all;
+close all;
+
+N = 8;
+count_add_nor = 0;
+count_mul_nor = 0;
+count_add_pair = 0;
+count_mul_pair = 0;
+% sets the counters for addition and multiplication
+% for both the 
+% normal and paired method to zero
+
+% Randomized input generation
+tic
+x = randi(255,1,N);
+x = x-128; % shifting the input to center it at 0
+time_nor=toc;
+
+disp("Original input");
+disp(x);
+
+% verifying the output value using built-in function
+verify = dct(x)'; % transpose so it's a row like our outputs
+
+% precalculated scalers
+e_rest = sqrt(2/N); %normalization factor k>=1
+e_init = 1/sqrt(N); % k=0
+pi_dct = pi/N;
+pi_dct4 = 2*pi/N;
+pi_dct2 = 4*pi/N;
+
+% initialize accumulators / outputs
+rep_pair = 0;
+rep_nor  = 0;
+X_normal = zeros(1,N);
+X_paired = zeros(1,N);
+
+% -----------------------
+% Normal DCT Type 2 calculation
+tic;
+% starts timer for this section of code
+for p = 1:N
+    for ind = 1:N
+        if (p-1 == 0)
+            e = e_init;
+        else
+            e = e_rest;
+        end
+        % NOTE: fixed scalar multiplication order (was incorrectly written like pi_dct(ind-0.5)*(p-1))
+        rep_nor = rep_nor + e * x(ind) * cos( pi_dct * (ind - 0.5) * (p - 1) );
+        count_add_nor = count_add_nor + 3;
+        count_mul_nor = count_mul_nor + 4;
+        % 3 additions and 4 multiplications counted for the above expression (as in original)
+    end
+    X_normal(p) = rep_nor;
+    rep_nor = 0;
+end
+elapsedTime_nor = toc;
+% End of Normal DCT
+% -----------------------
+
+% Start of paired method of calculating DCT
+tic; % starts timer for this section of code
+% pre-calculation according to the paired method
+f1 = [(x(1)-x(8)), (x(2)-x(7)), (x(3)-x(6)), (x(4)-x(5))];
+f2 = [((x(1)-x(5))-(x(4)-x(8))), ((x(2)-x(6))-(x(3)-x(7)))];
+f4 = ((x(1)+x(5)) - (x(3)+x(7)) - (x(2)+x(6)) + (x(4)+x(8)));
+f0 = sum(x);
+count_add_pair = count_add_pair + 24; % as original
+
+% first paired block (fills indices 2,4,6,8)
+for m = 1:(N/2)
+    for n = 1:(N/2)
+        % Fixed scalar usage: pi_dct4 * (n-0.5) * (m-0.5)
+        rep_pair = rep_pair + e_rest * f1(n) * cos( pi_dct4 * (n - 0.5) * (m - 0.5) );
+        count_add_pair = count_add_pair + 3;
+        count_mul_pair = count_mul_pair + 4;
+    end
+    X_paired((2*(m-1)) + 2) = rep_pair;
+    rep_pair = 0;
+end
+
+% second paired block (fills indices 3 and 7 for N=8)
+for m = 1:(N/4)
+    for n = 1:(N/4)
+        % Fixed scalar usage: pi_dct2 * (n-0.5) * (m-0.5)
+        rep_pair = rep_pair + e_rest * f2(n) * cos( pi_dct2 * (n - 0.5) * (m - 0.5) );
+        count_add_pair = count_add_pair + 3;
+        count_mul_pair = count_mul_pair + 4;
+    end
+    X_paired((4*(m-1)) + 3) = rep_pair;
+    rep_pair = 0;
+end
+
+% remaining two coefficients
+X_paired(5) = f4 * e_init;
+count_mul_pair = count_mul_pair + 1;
+X_paired(1) = f0 * e_init;
+count_mul_pair = count_mul_pair + 1;
+
+elapsedTime_pair = toc; % Finding time taken to run this section of code
+
+% === Output ===
+disp("Output of DCT (Normal method)");
+disp(X_normal);
+disp("Verifying the output using inbuilt DCT function: ");
+disp(verify);
+disp("Time Taken to receive output (Normal method) = ");
+fprintf("\t%f seconds\n\n", elapsedTime_nor);
+disp("total number of additions (Normal method) = ");
+disp(count_add_nor);
+disp("total number of multiplications (Normal method) = ");
+disp(count_mul_nor);
+
+disp("Output of DCT (Paired method)");
+disp(X_paired);
+disp("Verifying the output using inbuilt DCT function: ");
+disp(verify);
+disp("Time Taken to receive output (Paired method) = ");
+fprintf("\t%f seconds\n\n", elapsedTime_pair);
+disp("total number of additions (paired method) = ");
+%%
+disp(count_add_pair);
+disp("total number of multiplications (paired method) = ");
+disp(count_mul_pair);
+
+% Print savings (optional)
+disp("Number of additions saved by Paired transform over Normal method = ");
+disp(count_add_nor - count_add_pair);
+disp("Number of multiplications saved by Paired transform over Normal method = ");
+disp(count_mul_nor - count_mul_pair);
+
+time_saved = elapsedTime_nor - elapsedTime_pair;
+disp("Time saved by Paired transform over Normal method = ");
+%%
+fprintf("\t%f seconds\n\n", time_saved);
